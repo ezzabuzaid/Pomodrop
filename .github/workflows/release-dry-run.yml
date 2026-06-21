@@ -47,8 +47,8 @@ jobs:
           test -f "$DMG_PATH"
           test -f "$ZIP_PATH"
 
-          defaults read "$APP_PATH/Contents/Info.plist" CFBundleShortVersionString | grep -F "$VERSION"
-          defaults read "$APP_PATH/Contents/Info.plist" CFBundleIdentifier | grep -F "com.pandora.Pomodrop"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_PATH/Contents/Info.plist" | grep -F "$VERSION"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP_PATH/Contents/Info.plist" | grep -F "com.pandora.Pomodrop"
 
           cleanup() {
             hdiutil detach "$MOUNT_POINT" -force >/dev/null 2>&1 || true
