@@ -1,0 +1,61 @@
+name: Release Dry Run
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+jobs:
+  release_dry_run:
+    name: Package Release Artifacts (Dry Run)
+    runs-on: macos-latest
+    env:
+      VERSION: 0.0.${{ github.run_number }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Run Swift test suite
+        shell: bash
+        run: swift test --disable-sandbox
+
+      - name: Package unsigned app and DMG
+        shell: bash
+        env:
+          RELEASE_MODE: package-only
+          RELEASE_ARCHS: "arm64 x86_64"
+        run: ./scripts/release.sh "$VERSION"
+
+      - name: Verify package-only artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          APP_PATH="dist/Pomodrop.app"
+          DMG_PATH="dist/Pomodrop-${VERSION}.dmg"
+          ZIP_PATH="dist/Pomodrop-${VERSION}.app.zip"
+          MOUNT_POINT="$(mktemp -d -t pomodrop-dry-run-dmg)"
+
+          test -d "$APP_PATH"
+          test -f "$DMG_PATH"
+          test -f "$ZIP_PATH"
+
+          defaults read "$APP_PATH/Contents/Info.plist" CFBundleShortVersionString | grep -F "$VERSION"
+          defaults read "$APP_PATH/Contents/Info.plist" CFBundleIdentifier | grep -F "com.pandora.Pomodrop"
+
+          cleanup() {
+            hdiutil detach "$MOUNT_POINT" -force >/dev/null 2>&1 || true
+            rm -rf "$MOUNT_POINT" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          hdiutil attach "$DMG_PATH" -readonly -nobrowse -mountpoint "$MOUNT_POINT" >/dev/null
+          test -d "$MOUNT_POINT/Pomodrop.app"
+          test -L "$MOUNT_POINT/Applications"
